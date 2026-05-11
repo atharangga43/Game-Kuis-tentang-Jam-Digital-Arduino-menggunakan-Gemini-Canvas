@@ -1,0 +1,72 @@
+#include <Arduino.h>           // Library inti Arduino [cite: 115]
+#include "RTClib.h"            // Library untuk modul RTC [cite: 116]
+#include <LiquidCrystal.h>     // Library untuk modul LCD [cite: 117]
+
+// Inisialisasi pin LCD: rs, en, d4, d5, d6, d7 [cite: 119, 120]
+LiquidCrystal lcd(7, 6, 5, 4, 3, 2);
+
+// Inisialisasi objek RTC DS3231 [cite: 121]
+RTC_DS3231 rtc;
+
+// Array untuk nama hari dalam Bahasa Indonesia [cite: 122, 124]
+char nameDay[7][12] = {"Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+
+void setup() {
+  pinMode(10, OUTPUT);      // Mengatur pin 10 sebagai output [cite: 127]
+  
+  lcd.begin(20, 4);         // Memulai LCD ukuran 20 kolom x 4 baris [cite: 128, 129]
+  rtc.begin();              // Memulai komunikasi dengan modul RTC [cite: 131]
+
+  // Cek jika RTC kehilangan daya atau baru pertama kali dijalankan [cite: 132]
+  if (rtc.lostPower()) {
+    // Atur waktu RTC otomatis sesuai waktu kompilasi di komputer [cite: 133, 137]
+    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+  }
+
+  // Tampilan awal saat alat dinyalakan [cite: 139, 140, 142]
+  lcd.setCursor(0, 0);
+  lcd.print("    JAM DIGITAL     ");
+  lcd.setCursor(0, 1);
+  lcd.print("    LAB ROBOTIK     ");
+  delay(1000);              // Tampilkan selama 1 detik [cite: 145]
+  lcd.clear();              // Bersihkan layar [cite: 147]
+}
+
+// Fungsi pembantu agar angka di bawah 10 tampil 2 digit (misal: 05) [cite: 148, 151, 153]
+void printAngka(int digits) {
+  if (digits < 10) {
+    lcd.print("0");
+  }
+  lcd.print(digits);
+}
+
+void loop() {
+  DateTime now = rtc.now(); // Ambil waktu terbaru dari RTC [cite: 158]
+
+  // Menampilkan Hari dan Tanggal di baris pertama [cite: 159, 161, 164]
+  lcd.setCursor(2, 0);
+  lcd.print(nameDay[now.dayOfTheWeek()]); // Nama hari [cite: 161]
+  lcd.print(", ");
+  printAngka(now.day());                 // Tanggal [cite: 164]
+  lcd.print("/");
+  printAngka(now.month());               // Bulan [cite: 169]
+  lcd.print("/");
+  lcd.print(now.year());                 // Tahun [cite: 172]
+
+  // Menampilkan Jam:Menit:Detik di baris kedua [cite: 173, 175, 178]
+  lcd.setCursor(5, 1);
+  printAngka(now.hour());                // Jam [cite: 175]
+  lcd.print(":");                        // Pemisah waktu [cite: 176]
+  printAngka(now.minute());              // Menit [cite: 178]
+  lcd.print(":");
+  printAngka(now.second());              // Detik [cite: 182]
+
+  // Bunyi buzzer setiap detik (seperti detak jam) [cite: 183, 185, 212]
+  tone(8, 1000, 50); 
+
+  // Menampilkan identitas sekolah di baris terbawah [cite: 187, 189]
+  lcd.setCursor(2, 3);
+  lcd.print(" SMP BQ Islamic BS Bogor ");
+
+  delay(250); // Update tampilan setiap 0.25 detik [cite: 190, 192]
+}
