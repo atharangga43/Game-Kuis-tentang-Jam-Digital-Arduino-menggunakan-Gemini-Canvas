@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Master: Digital Clock Quest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Poppins:wght@300;400;600;800&display=swap');
+
+        :root {
+            --primary: #00a8ff;
+            --secondary: #9c88ff;
+            --success: #4cd137;
+            --danger: #e84118;
+            --bg: #1e272e;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg);
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .pixel-font {
+            font-family: 'Press+Start+2P', cursive;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+        }
+
+        .btn-action {
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .btn-action:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0, 168, 255, 0.5);
+        }
+
+        .xp-bar-container {
+            height: 10px;
+            background: #2f3640;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .xp-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00a8ff, #9c88ff);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .mission-node {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            cursor: pointer;
+            position: relative;
+            z-index: 10;
+        }
+
+        .mission-line {
+            position: absolute;
+            height: 4px;
+            background: #2f3640;
+            z-index: 1;
+        }
+
+        .completed { background: var(--success) !important; color: white; }
+        .locked { background: #353b48 !important; color: #7f8fa6; cursor: not-allowed; }
+        .current { background: var(--primary) !important; box-shadow: 0 0 15px var(--primary); }
+    </style>
+</head>
+<body>
+
+    <!-- HUD (Heads Up Display) -->
+    <div id="hud" class="fixed top-0 left-0 w-full p-4 z-50 hidden">
+        <div class="max-w-4xl mx-auto flex justify-between items-center glass-card px-6 py-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div>
+                    <p id="hud-name" class="text-sm font-bold">Player</p>
+                    <p class="text-xs text-blue-300">Level <span id="hud-lvl">1</span> Tech-Enthusiast</p>
+                </div>
+            </div>
+            <div class="flex-1 mx-8">
+                <div class="flex justify-between text-[10px] mb-1 uppercase tracking-widest">
+                    <span>XP Progress</span>
+                    <span><span id="xp-current">0</span> / <span id="xp-max">1000</span> XP</span>
+                </div>
+                <div class="xp-bar-container">
+                    <div id="xp-fill" class="xp-bar-fill"></div>
+                </div>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-gray-400">Mission</p>
+                <p id="hud-mission" class="font-bold text-blue-400">01/10</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="min-h-screen flex items-center justify-center p-4">
+        
+        <!-- Screen 1: Welcome -->
+        <section id="screen-welcome" class="text-center max-w-2xl fade-in">
+            <h1 class="pixel-font text-3xl md:text-5xl mb-6 text-blue-400 leading-relaxed">ARDUINO<br>MASTER</h1>
+            <p class="text-xl mb-8 text-gray-300 italic">"Digital Clock Quest: Membangun Waktu dari Kode"</p>
+            <div class="glass-card p-8 mb-8 text-left">
+                <h3 class="font-bold text-xl mb-4 text-blue-300"><i class="fas fa-info-circle mr-2"></i> Info Selamat Datang</h3>
+                <p class="text-gray-400 leading-relaxed">
+                    Selamat datang, Calon Insinyur! Di game ini, kamu akan menghadapi 10 Misi Tantangan untuk menguji pengetahuanmu tentang proyek Jam Digital Arduino. 
+                    Pelajari komponen, skema, dan logika kode untuk mengumpulkan XP dan menjadi "Arduino Master".
+                </p>
+            </div>
+            <button onclick="nextScreen('screen-name')" class="btn-action bg-blue-600 hover:bg-blue-500 px-10 py-4 rounded-full font-bold text-xl">
+                MULAI PETUALANGAN <i class="fas fa-bolt ml-2"></i>
+            </button>
+        </section>
+
+        <!-- Screen 2: Name Input -->
+        <section id="screen-name" class="hidden text-center max-w-md w-full fade-in">
+            <div class="glass-card p-10">
+                <div class="mb-8">
+                    <i class="fas fa-id-card text-6xl text-blue-500 mb-4"></i>
+                    <h2 class="text-2xl font-bold">Identitas Pemain</h2>
+                    <p class="text-gray-400">Masukkan namamu untuk memulai misi</p>
+                </div>
+                <input type="text" id="player-name" placeholder="Nama Hero Kamu..." 
+                       class="w-full bg-gray-800 border-2 border-gray-700 rounded-xl px-4 py-3 mb-6 focus:border-blue-500 outline-none transition-all">
+                <button onclick="startGame()" class="w-full btn-action bg-blue-600 py-4 rounded-xl font-bold">
+                    KONFIRMASI & MASUK <i class="fas fa-sign-in-alt ml-2"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Screen 3: Mission Map -->
+        <section id="screen-map" class="hidden w-full max-w-4xl fade-in">
+            <div class="text-center mb-10">
+                <h2 class="pixel-font text-2xl text-blue-400">PETA MISI</h2>
+                <p class="text-gray-400">Selesaikan setiap misi untuk membuka kunci pengetahuan berikutnya</p>
+            </div>
+            <div id="mission-grid" class="relative grid grid-cols-2 md:grid-cols-5 gap-8 justify-items-center py-10">
+                <!-- Mission nodes will be injected here -->
+            </div>
+        </section>
+
+        <!-- Screen 4: Quiz -->
+        <section id="screen-quiz" class="hidden w-full max-w-2xl fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <span id="quiz-mission-title" class="bg-blue-600/30 text-blue-400 px-4 py-1 rounded-full text-sm font-bold border border-blue-500/30">Misi 01: Dasar</span>
+                <span id="quiz-progress" class="text-gray-400">Kuis 1/5</span>
+            </div>
+            
+            <div class="glass-card p-8 mb-6">
+                <div id="quiz-image-container" class="mb-6 rounded-xl overflow-hidden bg-gray-900 border border-gray-700 flex items-center justify-center p-4">
+                    <i id="placeholder-icon" class="fas fa-microchip text-6xl text-gray-700"></i>
+                    <img id="quiz-image" src="" alt="Quiz Image" class="hidden max-h-[200px]">
+                </div>
+                <h3 id="quiz-question" class="text-xl font-bold mb-8 leading-relaxed">
+                    Apa komponen utama yang bertindak sebagai "otak" dalam proyek jam digital ini?
+                </h3>
+                <div id="quiz-options" class="grid grid-cols-1 gap-4">
+                    <!-- Options injected here -->
+                </div>
+            </div>
+            <div id="quiz-feedback" class="hidden glass-card p-4 text-center font-bold mb-4"></div>
+        </section>
+
+        <!-- Screen 5: Summary -->
+        <section id="screen-result" class="hidden text-center max-w-md fade-in">
+            <div class="glass-card p-10">
+                <div id="result-icon" class="text-7xl mb-6">🏆</div>
+                <h2 id="result-title" class="text-3xl font-bold mb-2">MISI SELESAI!</h2>
+                <p id="result-desc" class="text-gray-400 mb-8">Kamu mendapatkan +100 XP</p>
+                <button onclick="nextScreen('screen-map')" class="w-full btn-action bg-blue-600 py-4 rounded-xl font-bold">
+                    KEMBALI KE PETA <i class="fas fa-map-marked-alt ml-2"></i>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Game State
+        let gameState = {
+            playerName: "",
+            currentMission: 0,
+            currentQuiz: 0,
+            xp: 0,
+            completedMissions: [],
+            maxMissions: 10,
+            quizzesPerMission: 5,
+            pointsPerCorrect: 20
+        };
+
+        // Data Kuis dari Materi Dokumen
+        const missions = [
+            {
+                title: "Dasar & Otak",
+                quizzes: [
+                    { q: "Apa komponen utama yang menjadi otak sistem?", options: ["Arduino Uno", "LCD 20x4", "Buzzer", "Baterai"], correct: 0, img: "https://raw.githubusercontent.com/wokwi/arduino-logos/master/arduino-uno.png" },
+                    { q: "Fungsi utama Arduino adalah...", options: ["Penyimpan daya", "Pengontrol komponen", "Hanya menyalakan lampu", "Speaker"], correct: 1 },
+                    { q: "Platform simulator apa yang digunakan?", options: ["Tinkercad", "Proteus", "Wokwi", "Arduino IDE"], correct: 2 },
+                    { q: "Apa peran Arduino dalam alur kerja sistem?", options: ["Memberi daya RTC", "Memproses data waktu", "Hanya sebagai kabel", "Mengganti baterai"], correct: 1 },
+                    { q: "Dalam dokumen, Arduino jenis apa yang paling umum untuk pemula?", options: ["Mega", "Nano", "Uno", "Leonardo"], correct: 2 }
+                ]
+            },
+            {
+                title: "Layar Visual",
+                quizzes: [
+                    { q: "Berapa ukuran LCD yang digunakan?", options: ["16x2", "20x4", "OLED", "TFT"], correct: 1 },
+                    { q: "Angka '20' pada LCD 20x4 menunjukkan jumlah...", options: ["Baris", "Pin", "Kolom", "Warna"], correct: 2 },
+                    { q: "Angka '4' pada LCD 20x4 menunjukkan jumlah...", options: ["Baris", "Kabel", "Tombol", "Volt"], correct: 0 },
+                    { q: "Informasi apa yang TIDAK ditampilkan di LCD?", options: ["Suhu Ruangan", "Hari & Tanggal", "Jam", "Nama Sekolah"], correct: 0 },
+                    { q: "Fungsi lcd.clear() digunakan untuk...", options: ["Menghapus layar", "Menyalakan lampu", "Ganti warna", "Matikan Arduino"], correct: 0 }
+                ]
+            },
+            {
+                title: "Penjaga Waktu",
+                quizzes: [
+                    { q: "Kepanjangan dari RTC adalah...", options: ["Real Time Core", "Real Time Clock", "Reset Time Code", "Remote Time Control"], correct: 1 },
+                    { q: "Tipe modul RTC yang digunakan adalah...", options: ["DS1307", "DS3231", "DHT11", "ESP8266"], correct: 1 },
+                    { q: "Mengapa RTC tetap berjalan meski Arduino mati?", options: ["Kabel Jumper", "Baterai kecil", "Daya Sisa", "Sihir"], correct: 1 },
+                    { q: "RTC mengirimkan data waktu ke...", options: ["LCD", "Buzzer", "Arduino", "Kabel"], correct: 2 },
+                    { q: "Fungsi rtc.lostPower() berguna untuk...", options: ["Cek baterai habis", "Matikan lampu", "Bunyi alarm", "Simpan nama"], correct: 0 }
+                ]
+            },
+            {
+                title: "Indikator Suara",
+                quizzes: [
+                    { q: "Komponen apa yang berfungsi sebagai indikator suara?", options: ["LED", "Buzzer", "Speaker", "Potensiometer"], correct: 1 },
+                    { q: "Di pin digital berapa Buzzer dihubungkan?", options: ["Pin 13", "Pin 7", "Pin 8", "Pin 2"], correct: 2 },
+                    { q: "Fungsi tone(8, 1000, 50) menghasilkan bunyi...", options: ["Tit", "Boom", "Tik", "Musik"], correct: 2 },
+                    { q: "Bunyi buzzer dalam proyek ini menandakan...", options: ["Baterai habis", "Error", "Waktu berjalan (detik)", "Lampu mati"], correct: 2 },
+                    { q: "Kaki (-) buzzer dihubungkan ke mana?", options: ["5V", "GND", "A4", "A5"], correct: 1 }
+                ]
+            },
+            {
+                title: "Pengabelan (Wiring)",
+                quizzes: [
+                    { q: "Pin SDA pada RTC dihubungkan ke Arduino pin...", options: ["A4", "A5", "7", "6"], correct: 0 },
+                    { q: "Pin SCL pada RTC dihubungkan ke Arduino pin...", options: ["A4", "A5", "10", "11"], correct: 1 },
+                    { q: "Pin RS pada LCD dihubungkan ke pin...", options: ["2", "4", "7", "6"], correct: 2 },
+                    { q: "Pin EN pada LCD dihubungkan ke pin...", options: ["6", "5", "4", "3"], correct: 0 },
+                    { q: "Berapa tegangan VCC untuk RTC?", options: ["12V", "3.3V", "5V", "9V"], correct: 2 }
+                ]
+            },
+            {
+                title: "Logika Pemrograman 1",
+                quizzes: [
+                    { q: "Library apa yang digunakan untuk LCD?", options: ["Wire.h", "LiquidCrystal.h", "RTC_DS3231.h", "Time.h"], correct: 1 },
+                    { q: "Library apa yang digunakan untuk RTC?", options: ["LCD.h", "RTClib.h", "Arduino.h", "Buzzer.h"], correct: 1 },
+                    { q: "Array 'nameDay' digunakan untuk menyimpan...", options: ["Angka", "Waktu", "Nama Hari Indonesia", "Nama Bulan"], correct: 2 },
+                    { q: "Bahasa pemrograman yang digunakan adalah...", options: ["Python", "C++ (Arduino)", "JavaScript", "HTML"], correct: 1 },
+                    { q: "Fungsi setup() dijalankan sebanyak...", options: ["Sekali", "Terus menerus", "Sepuluh kali", "Tidak pernah"], correct: 0 }
+                ]
+            },
+            {
+                title: "Logika Pemrograman 2",
+                quizzes: [
+                    { q: "Fungsi loop() dijalankan sebanyak...", options: ["Sekali", "Terus menerus", "Sesuai delay", "Dua kali"], correct: 1 },
+                    { q: "Fungsi printAngka(int digits) digunakan agar...", options: ["Tampil 2 digit (05)", "Angka jadi besar", "Angka hilang", "Angka jadi huruf"], correct: 0 },
+                    { q: "Jika digits < 10, program akan mencetak...", options: ["-", "0", "9", "X"], correct: 1 },
+                    { q: "Perintah lcd.setCursor(2, 0) berarti...", options: ["Kolom 0 baris 2", "Kolom 2 baris 0", "Dua baris", "Hapus kursor"], correct: 1 },
+                    { q: "Apa fungsi delay(250)?", options: ["Tunda 0.25 detik", "Tunda 250 detik", "Percepat jam", "Reset Arduino"], correct: 0 }
+                ]
+            },
+            {
+                title: "Identitas Sekolah",
+                quizzes: [
+                    { q: "Tulisan sekolah apa yang ada di LCD?", options: ["SMP BQ Islamic BS Bogor", "SMA Negeri 1 Bogor", "SMP IT Robotika", "Lab Robotik Bogor"], correct: 0 },
+                    { q: "Pesan 'JAM DIGITAL' ditampilkan di baris ke...", options: ["0", "1", "2", "3"], correct: 0 },
+                    { q: "Pesan 'LAB ROBOTIK' ditampilkan di baris ke...", options: ["0", "1", "2", "3"], correct: 1 },
+                    { q: "Tulisan sekolah diletakkan di baris ke...", options: ["0", "1", "2", "3"], correct: 3 },
+                    { q: "lcd.begin(20, 4) berarti layar memiliki...", options: ["20 Baris 4 Kolom", "20 Kolom 4 Baris", "20 Menit 4 Detik", "20 Hertz"], correct: 1 }
+                ]
+            },
+            {
+                title: "Waktu Kompilasi",
+                quizzes: [
+                    { q: "rtc.adjust() digunakan untuk...", options: ["Mengatur waktu RTC", "Membaca waktu", "Matikan jam", "Hapus memori"], correct: 0 },
+                    { q: "Makro F(__DATE__) mengambil tanggal dari...", options: ["Internet", "Keyboard", "Saat Kompilasi Program", "Baterai"], correct: 2 },
+                    { q: "Separator apa yang digunakan di LCD untuk Jam?", options: ["Titik (.)", "Koma (,)", "Spasi", "Garis miring (/)"], correct: 1 },
+                    { q: "Separator apa yang digunakan untuk Tanggal?", options: ["-", "/", ":", "."], correct: 1 },
+                    { q: "now.dayOfTheWeek() mengembalikan angka 1 untuk hari...", options: ["Ahad", "Senin", "Sabtu", "Jumat"], correct: 1 }
+                ]
+            },
+            {
+                title: "Mastering",
+                quizzes: [
+                    { q: "Jika RTC reset, hari apa yang muncul di indeks 0?", options: ["Senin", "Sabtu", "Ahad", "Kamis"], correct: 2 },
+                    { q: "Mengapa program terasa responsif?", options: ["Pakai 5V", "Delay kecil (250ms)", "Kabel emas", "Layar mahal"], correct: 1 },
+                    { q: "Format email untuk tugas harus ada subjek...", options: ["Tugas Arduino", "Nama-Kelas", "Latihan Projek Jam Digital...", "Kirim Tugas"], correct: 2 },
+                    { q: "Alamat email tujuan pengumpulan adalah...", options: ["admin@wokwi.com", "id.imanda.fachruddin@gmail.com", "lab.robotik@bq.com", "guru@sekolah.id"], correct: 1 },
+                    { q: "Apa kesimpulan utama dari proyek ini?", options: ["Arduino tidak butuh RTC", "Membuat jam digital akurat", "LCD hanya hiasan", "Buzzer wajib ada"], correct: 1 }
+                ]
+            }
+        ];
+
+        // Screen Management
+        function nextScreen(screenId) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(screenId).classList.remove('hidden');
+            
+            if (screenId === 'screen-map') {
+                renderMap();
+                document.getElementById('hud').classList.remove('hidden');
+            }
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name').value;
+            if (nameInput.trim() === "") {
+                alert("Tolong masukkan nama hero kamu!");
+                return;
+            }
+            gameState.playerName = nameInput;
+            document.getElementById('hud-name').innerText = nameInput;
+            nextScreen('screen-map');
+        }
+
+        // Map Rendering
+        function renderMap() {
+            const grid = document.getElementById('mission-grid');
+            grid.innerHTML = "";
+            
+            missions.forEach((m, index) => {
+                const node = document.createElement('div');
+                let status = "locked";
+                if (index === gameState.currentMission) status = "current";
+                if (gameState.completedMissions.includes(index)) status = "completed";
+                
+                node.className = `mission-node ${status} text-lg font-bold shadow-lg transform transition-all hover:scale-110`;
+                node.innerHTML = status === "completed" ? '<i class="fas fa-check"></i>' : index + 1;
+                
+                if (status !== "locked") {
+                    node.onclick = () => startMission(index);
+                }
+
+                const label = document.createElement('p');
+                label.className = "absolute -bottom-10 w-32 text-center text-[10px] uppercase text-gray-500 font-bold";
+                label.innerText = m.title;
+                node.appendChild(label);
+
+                grid.appendChild(node);
+            });
+        }
+
+        // Mission Logic
+        function startMission(missionIndex) {
+            gameState.currentMission = missionIndex;
+            gameState.currentQuiz = 0;
+            nextScreen('screen-quiz');
+            loadQuiz();
+        }
+
+        function loadQuiz() {
+            const mission = missions[gameState.currentMission];
+            const quiz = mission.quizzes[gameState.currentQuiz];
+            
+            document.getElementById('quiz-mission-title').innerText = `Misi ${String(gameState.currentMission + 1).padStart(2, '0')}: ${mission.title}`;
+            document.getElementById('quiz-progress').innerText = `Kuis ${gameState.currentQuiz + 1}/5`;
+            document.getElementById('quiz-question').innerText = quiz.q;
+            
+            // Image handling
+            const imgEl = document.getElementById('quiz-image');
+            const iconEl = document.getElementById('placeholder-icon');
+            if (quiz.img) {
+                imgEl.src = quiz.img;
+                imgEl.classList.remove('hidden');
+                iconEl.classList.add('hidden');
+            } else {
+                imgEl.classList.add('hidden');
+                iconEl.classList.remove('hidden');
+            }
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = "";
+            
+            quiz.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "text-left p-4 rounded-xl border-2 border-gray-700 hover:border-blue-500 hover:bg-blue-600/10 transition-all font-medium flex items-center justify-between group";
+                btn.innerHTML = `<span>${opt}</span> <i class="fas fa-chevron-right opacity-0 group-hover:opacity-100 transition-all"></i>`;
+                btn.onclick = () => checkAnswer(idx);
+                optionsContainer.appendChild(btn);
+            });
+
+            document.getElementById('quiz-feedback').classList.add('hidden');
+        }
+
+        function checkAnswer(choiceIdx) {
+            const quiz = missions[gameState.currentMission].quizzes[gameState.currentQuiz];
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.classList.remove('hidden');
+            
+            const buttons = document.querySelectorAll('#quiz-options button');
+            buttons.forEach(b => b.onclick = null); // Disable buttons
+
+            if (choiceIdx === quiz.correct) {
+                feedback.innerHTML = '<i class="fas fa-check-circle mr-2"></i> JAWABAN BENAR! +20 XP';
+                feedback.className = "glass-card p-4 text-center font-bold mb-4 text-green-400 border border-green-500/30 bg-green-500/10";
+                addXP(gameState.pointsPerCorrect);
+            } else {
+                feedback.innerHTML = `<i class="fas fa-times-circle mr-2"></i> SALAH. Jawaban: ${quiz.options[quiz.correct]}`;
+                feedback.className = "glass-card p-4 text-center font-bold mb-4 text-red-400 border border-red-500/30 bg-red-500/10";
+            }
+
+            setTimeout(() => {
+                gameState.currentQuiz++;
+                if (gameState.currentQuiz < gameState.quizzesPerMission) {
+                    loadQuiz();
+                } else
